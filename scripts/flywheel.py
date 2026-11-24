@@ -32,7 +32,7 @@ PYTHON = sys.executable or '/usr/bin/python3'
 
 START, END = '<!-- flywheel:start -->', '<!-- flywheel:end -->'
 LOG_JOBS = [('早报', 'scheduler.log'), ('手册', 'cookbook.log'), ('提案', 'proposal.log'),
-    ('rubrics', 'rubrics.log'), ('补齐', 'settle.log'), ('云盘同步', 'sync.log')]
+    ('研究脉络', 'research-lineage.log'), ('rubrics', 'rubrics.log'), ('补齐', 'settle.log'), ('云盘同步', 'sync.log')]
 
 
 def stage(name, command, timeout=5400, skip=None):
@@ -176,6 +176,7 @@ def main():
     plan = [('观察对话原文', [PYTHON, RUBRICS / 'src/observe.py', '--days', '2'], None),
         ('提炼草稿（准备材料）', [PYTHON, RUBRICS / 'src/build.py', '--days', '2', '--label', label], prepared),
         ('提炼草稿（模型生成）', [PYTHON, RUBRICS / 'src/build.py', '--generate', build_dir], prepared),
+        ('生长研究脉络', [PYTHON, ROOT / 'scripts/research_lineage.py', 'update', '--limit', '8'], None),
         ('列出研究提案', [PYTHON, ROOT / 'scripts/proposal.py', '--limit', '0'],
             '今天已经生成' if (ROOT / '提案' / f'{date}.md').exists() else None)]
     if args.skip_distill:

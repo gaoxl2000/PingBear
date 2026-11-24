@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 import knowledge
 import research
+import research_lineage
 
 ROOT = research.ROOT
 OUT_DIR = ROOT / '提案'
@@ -173,6 +174,11 @@ def generate(date, limit_per_run=6):
 主要素材是他的灵感清单、归档论文（含深读 takeaways）和主题手册开放问题；近期业界洞察只用来补充当前主攻方向的语境，不能替代论文证据。
 {focus_block}
 
+【已有研究脉络】
+{research_lineage.context()}
+
+提案必须沿着研究脉络的活跃缺口向前推进，不能把已有节点换一种说法重复罗列。若提案真正改变某条主线的理解，要在 focus_angle 中说明它推翻了什么旧默认、补上了什么缺口。
+
 要求：
 1. **列举式，不要筛选**：给出所有你能站得住的提案，不要挑"最好的几个"，也不要为了凑数编造。
 2. **证据锚定**：每条提案的 evidence 必须是他归档论文的**标题原文**（能对上号），idea_sources 是他灵感清单的原文片段（可以短引用）。没有证据支撑的联想不要写。
@@ -189,7 +195,8 @@ def generate(date, limit_per_run=6):
         example['focus_angle'] = focus.get('focus_angle_hint', '这个提案怎样直接推进当前主攻方向')
     prompt += '输出结构：\n' + json.dumps({'proposals': [example]}, ensure_ascii=False)
     payload = {'date': date, 'my_ideas': ideas[:40], 'my_papers': papers, 'handbook_open_questions': books,
-        'focus': focus, 'focus_materials': focus_material_pool(focus), 'tag_vocabulary': list(research.TAGS)}
+        'focus': focus, 'focus_materials': focus_material_pool(focus),
+        'research_lineage': research_lineage.context(), 'tag_vocabulary': list(research.TAGS)}
     data = knowledge.codex_json(prompt, payload, proposal_schema(focus), STATE / f'{date}.json',
         ROOT / '.research/logs' / f'proposal-{date}.log', timeout=3600)
     proposals = data.get('proposals', [])[:limit_per_run] if limit_per_run else data.get('proposals', [])

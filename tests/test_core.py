@@ -12,6 +12,7 @@ import inbox
 import knowledge
 import proposal
 import research
+import research_lineage
 import weixin_bridge
 import xhs
 
@@ -130,6 +131,20 @@ class TestAutomaticResearchFocus(unittest.TestCase):
         finally:
             path.unlink(missing_ok=True)
         self.assertEqual(parsed['proposals'][0]['tags'], ['视觉'])
+
+
+class TestResearchLineage(unittest.TestCase):
+    def test_seed_has_six_visual_lineages(self):
+        state = research_lineage.load_state()
+        if state is None:
+            state = research_lineage.seed()
+        self.assertGreaterEqual(len(state['lineages']), 6)
+        self.assertTrue(any(lineage['id'] == 'visual-evidence' for lineage in state['lineages']))
+
+    def test_context_exposes_open_questions(self):
+        context = research_lineage.context()
+        self.assertIn('当前研究脉络', context)
+        self.assertIn('旧默认', context)
 
 
 class TestWeixinCommands(unittest.TestCase):

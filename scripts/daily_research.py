@@ -125,6 +125,9 @@ def write(date=None):
             lines.append(f'- ……其余 {count - 6} 条见 [[提案/{date}|提案文件]]')
     else:
         lines.append('- 今天没有生成提案（可能素材不足或任务未跑）。')
+    lineage = ROOT / '研究脉络/实时多模态视觉.md'
+    if lineage.exists():
+        lines += ['', f'- 持续研究脉络：[[研究脉络/实时多模态视觉|实时多模态视觉]]']
     lines += ['', '## rubrics（评价体系）\n\n',
         f'- 今天收进 {candidates} 条完整发言作为候选材料（[[rubrics/proposals/{date}|候选材料]]）。',
         f'- 基因组共 {counts["items"]} 条：草稿 {counts["draft"]}、已确认 {counts["confirmed"]}，'
