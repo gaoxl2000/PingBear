@@ -6,6 +6,7 @@ token 存在 ~/.config/research-inbox/config.json 的 pushplus_token，或用环
 """
 import argparse
 import datetime as dt
+import getpass
 import json
 import os
 import sys
@@ -34,10 +35,19 @@ def token():
 
 
 def save_token(value):
-    CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    data = research.load(CONFIG) if CONFIG.exists() else {}
-    data['pushplus_token'] = value.strip()
-    research.replace(CONFIG, data)
+    value = value.strip()
+    if not value:
+        raise ValueError('PushPlus token 不能为空')
+    old_umask = os.umask(0o077)
+    try:
+        CONFIG.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        CONFIG.parent.chmod(0o700)
+        data = research.load(CONFIG) if CONFIG.exists() else {}
+        data['pushplus_token'] = value
+        research.replace(CONFIG, data)
+        CONFIG.chmod(0o600)
+    finally:
+        os.umask(old_umask)
     return CONFIG
 
 
@@ -113,13 +123,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('brief', help='推送当天完整日报').add_argument('--date')
-    sub.add_parser('token', help='写入 PushPlus token').add_argument('--value', required=True)
+    sub.add_parser('token', help='从 PUSHPLUS_TOKEN 或隐藏输入安全写入 token')
     one = sub.add_parser('send')
     one.add_argument('--title', required=True)
     one.add_argument('--content', required=True)
     args = parser.parse_args()
     if args.command == 'token':
-        print('已保存到', save_token(args.value))
+        value = os.environ.get('PUSHPLUS_TOKEN') or getpass.getpass('PushPlus token（输入不显示）: ')
+        path = save_token(value)
+        print(f'已安全保存到 {path}（目录 0700，文件 0600）')
     elif args.command == 'send':
         send(args.title, args.content)
         print('已发送')

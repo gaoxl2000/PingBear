@@ -12,6 +12,14 @@
 今日简报.md
 附件/
 收件箱/
+最佳实践/
+提案/
+研究脉络/
+业界洞察/
+
+# 研究与演示产物（本机保留，不作为通用产品代码提交）
+output/
+产品/
 
 # Obsidian 本地状态
 .obsidian/workspace*.json
@@ -22,9 +30,19 @@
 .DS_Store
 *.log
 *.tmp
-
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
 # 登录态/会话文件
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.secret
+credentials.json
+secrets.json
 cookies.json
 *.session.json
 

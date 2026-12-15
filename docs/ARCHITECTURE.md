@@ -2,35 +2,36 @@
 
 ## 一句话
 
-把「多个信息源」变成「每天一份可归档、可提问、能长成知识体系的中文简报」，全流程本地运行。
+把多个信息源变成可筛选、可归档、可提问、能持续生长的本地科研工作台。
 
 ```
 来源            采集                理解                    产出
 ─────────────────────────────────────────────────────────────────────
-HF Daily Papers ┐
-小红书 tabris    │   scripts/*.py    Codex（只读）       日报/今日简报
-官方博客 ×5      ├─→ 抓取/OCR/去重 ─→ 一句话简介        → 论文/<主题>/
-我的链接（手工）  │                   深读 takeaways         → 专题/<主题>
-微信转发         ┘                   逐条问答                → 问答/ 灵感/ 索引/
+HF / 小红书 / 博客 / GitHub / 个人链接 / 微信
+                    ↓
+采集、OCR、去重、编号和来源级状态
+                    ↓
+Codex 通俗简介 → 归档 → 费曼式深读 → 逐条问答
+                    ↓
+专题 / 最佳实践 / 研究脉络 / 自动科研 / Rubrics
 ```
 
 ## 组件
 
 | 模块 | 职责 | 关键点 |
 |---|---|---|
-| `research.py` | 底座：抓 HF、候选打分、发布日报、归档、标签索引 | `fetch_rows()` 直连/代理/镜像三路兜底 |
-| `morning.py` | 每日调度：HF → 小红书 → 博客 → 我的链接 → 灵感 → 目录 → 知识体系 | 任一段失败不影响其他段；状态写 `morning-status.json` |
-| `xhs.py` | 小红书：主页 → 新笔记 → 截图 OCR → 逐张认论文 → 卡片 | 一条笔记内的重复截图按标题骨架合并 |
-| `blogs.py` | 官方博客：RSS 优先，SPA 用 Chrome 渲染 | 每源每日取最新 N 条，其余标记已见 |
-| `inbox.py` | 我的链接：arXiv / 小红书（含短链）/ 任意网页 | 去重靠 `seen.json`，失败不标记以便重试 |
-| `knowledge.py` | 深读 takeaways、主题体系页、逐条问答 | 提示词外置在 `配置/提示词-深读.md`；「我的备注」永不覆盖 |
-| `library.py` | 归档问答：本地检索 + 带引用作答 | 检索范围含深读、问答沉淀、专题页 |
-| `ideas.py` | 灵感速记：一句话 → 按主题归档 | 词表规则分类，纯本地 |
-| `catalog.py` | 历史目录：按日期 + 按来源 | 每次早报后重建 |
-| `organize.py` | 归档迁移：编号 → 论文真名 + 主题文件夹 | 一次性迁移工具，保留引用改写 |
-| `backfill.py` | 冷启动补跑：HF 按天、博客按发布日 | 可中断续跑，进度在 `backfill.json` |
-| `weixin_bridge.py` | 微信通道：问答、归档、hhh 记灵感、转发链接入队、日报分发 | 会话窗口限制 + 暂存补发 |
-| `.obsidian/plugins/research-archive` | Obsidian 侧交互 | 三个按钮、悬浮目录、问答/灵感面板 |
+| `research.py` | 底座：HF、抓取、日报、归档、索引 | 直连/代理/镜像兜底 |
+| `morning.py` | 每日总调度 | 来源独立；写来源级状态并支持补跑 |
+| `xhs.py` / `xhs_following.py` | Tabris、关注与收藏 | 截图 OCR、原论文匹配、登录态留在本机 |
+| `blogs.py` / `github_trending.py` | 官方研究源与 GitHub 热门 | 抓取与摘要均可独立失败 |
+| `inbox.py` | 手贴链接与微信转发链接 | arXiv / 小红书 / 普通网页分流 |
+| `knowledge.py` / `library.py` | 深读、专题、问答和归档搜索 | 保护手写备注；问答写入沉淀 |
+| `proposal.py` / `cookbook.py` | 自动科研提案、最佳实践 | 增量生长并保留证据和分歧 |
+| `industry.py` / `industry_graph.py` / `survey.py` | 六阶段业界洞察、多轮调研 | 证据依赖、阶段产物、可重做 |
+| `research_lineage.py` / `flywheel.py` | 方向收敛与每日闭环 | 状态可恢复，失败可见 |
+| `rubrics/` | 独立个人评价体系 | 情境匹配、挂载开关、复杂任务执行卡 |
+| `weixin_bridge.py` / `notify.py` / `reminders.py` | 微信、PushPlus、待办 | 会话窗口兜底；凭据仅在本机私有目录 |
+| `.obsidian/plugins/research-archive` | Obsidian 交互 | 问答、备注、归档、目录、索引与状态面板 |
 
 ## 数据流与状态
 
@@ -57,6 +58,8 @@ HF Daily Papers ┐
 | 我的链接（网页） | `link-<哈希>` | 同上 |
 | 官方博客 | `blog-<哈希>`（含 arXiv 链接时用编号） | 同上 |
 
+所有编号只用于稳定关联；显示名和文件路径使用真实标题。身份、备注、问答沉淀和来源引用分开保存。
+
 ## 两档语言标准
 
 - **日报/采集卡片**：面向快速筛选，写成**小学生也能看懂**的大白话，不用术语。
@@ -66,5 +69,12 @@ HF Daily Papers ┐
 
 1. **加来源**：`blogs.py` 的 `SOURCES` 加一条（RSS 或列表页 + 渲染开关）；或新写一个采集脚本，产出与其他源一致的 digest 结构即可。
 2. **改语言风格**：改 `配置/提示词-深读.md` 与各脚本里的 prompt 段。
-3. **换模型**：所有模型调用都走 `~/.local/bin/codex exec`，换 provider 只改 Codex 配置。
+3. **换模型**：模型调用走 `~/.local/bin/codex --profile deepseek exec`；凭据配置见 `docs/SECURITY.md`。
 4. **接新出口**：`weixin_bridge.py` 的 `push()` 是出口抽象，接邮件/iMessage 只需加一个函数。
+
+## 隐私与凭据边界
+
+- `.research/`、日报、论文、专题、问答、提案、登录态和生成输出不进入产品提交。
+- 模型 Key 走 Codex 登录态或 macOS 钥匙串；仓库只保存占位符。
+- `scripts/secret_scan.py` 只输出命中位置和类型，不输出密钥原值。
+- 凭据曾进入聊天或 Git 历史时，以轮换为准；删除当前文件不等于收回旧值。

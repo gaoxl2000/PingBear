@@ -34,7 +34,8 @@ OCR_SWIFT = ROOT / 'scripts/ocr.swift'
 TZ = ZoneInfo('Asia/Shanghai')
 LOCAL_PROXY = os.environ.get('RESEARCH_PROXY', 'http://127.0.0.1:7890')
 DEFAULT_TARGET = {'nickname': 'tabris 🗝', 'user_id': '60a72ded000000000101de6e',
-    'xsec_token': 'ABefmD1xXh-KfJZ2Y1VsePD3nXKUTqZ9y-p5LQ5mnwc-k%3D', 'red_id': '2608032230',
+    # 放在本机 .research/xhs/target.json；绝不把抓取 token 写进源码。
+    'xsec_token': '', 'red_id': '2608032230',
     'profile_url': 'https://www.xiaohongshu.com/user/profile/60a72ded000000000101de6e'}
 ARXIV_ID = re.compile(r'(?<!\d)(\d{4}\.\d{4,5})(?:v\d+)?(?!\d)')
 HF_PAPER = re.compile(r'huggingface\.co/papers/(\d{4}\.\d{4,5})', re.I)
@@ -46,6 +47,7 @@ def load_target():
     target = dict(DEFAULT_TARGET)
     if TARGET.exists():
         target.update(research.load(TARGET) or {})
+        TARGET.chmod(0o600)
     return target
 
 
@@ -466,6 +468,7 @@ def collect(date, limit=8, force=False):
         state['last_error'] = failures[-1]
     research.replace(SEEN, state)
     research.replace(TARGET, target)
+    TARGET.chmod(0o600)
     if failures and not records:
         raise RuntimeError('；'.join(failures))
     return records, target

@@ -16,11 +16,16 @@ def context(snapshot):
         return ''
     if snapshot.get('task') == 'industry_insight':
         import insight_policy
-        return insight_policy.render(snapshot.get('stage'))
-    result = mount.render(snapshot)
-    if snapshot.get('project') == 'research':
-        result += '\n科研路线：归档、提问、灵感是主动信号；日报采集不等于个人关注。不得凭无记录判断没有做。'
-        result += '\n用户允许定期审视并提出路线调整建议，不能未经确认改写研究目标。'
+        result = insight_policy.render(snapshot.get('stage'))
+    else:
+        result = mount.render(snapshot)
+        if snapshot.get('project') == 'research':
+            result += '\n科研路线：归档、提问、灵感是主动信号；日报采集不等于个人关注。不得凭无记录判断没有做。'
+            result += '\n用户允许定期审视并提出路线调整建议，不能未经确认改写研究目标。'
+    import execution_policy
+    execution = execution_policy.render(snapshot)
+    if execution:
+        result += '\n\n' + execution
     return result
 
 
