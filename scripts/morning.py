@@ -49,7 +49,25 @@ summary 只写一句日常、简短、顺口的话，通常 35–75 字，最多
     data = [{'id': p['id'], 'title': p['title'], 'abstract': p['abstract'], 'hf_organization': p['hf_organization']} for p in papers]
     log = STATE / 'logs' / (date + '-summary.log')
     import llm
-    generated = llm.run_json(prompt, data, schema_obj, output, log, timeout=1200, task='daily_brief')['papers']
+    # 分批生成：单批过大时模型会漏篇/多篇/截断（实测 58 篇一批返回 59 篇）。
+    # 每批 15 篇，批内校验 ID 全覆盖，不完整就重试一次。
+    generated = []
+    batch_size = 15
+    for start in range(0, len(data), batch_size):
+        chunk = data[start:start + batch_size]
+        want = {p['id'] for p in chunk}
+        part = None
+        for _ in range(2):
+            result = llm.run_json(prompt, chunk, schema_obj, output, log, timeout=1200, task='daily_brief')
+            chunk_papers = result.get('papers', [])
+            ids = [p['id'] for p in chunk_papers]
+            if len(ids) == len(set(ids)) and set(ids) == want:
+                part = chunk_papers
+                break
+            print(f'批次 {start // batch_size + 1} 覆盖不完整（{len(ids)}/{len(want)}），重试', flush=True)
+        if part is None:
+            raise ValueError('中文生成没有完整覆盖全部论文，未发布')
+        generated.extend(part)
     # Validate coverage before publication; publish performs field validation too.
     # Keep every tag inside the fixed vocabulary so 论文/ stays searchable by tag.
     for paper in generated:

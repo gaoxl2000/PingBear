@@ -32,6 +32,19 @@ CONFIG = ROOT / '.research' / 'llm.json'
 DEFAULT_MODEL = 'alibaba-cn/qwen4-max'
 AGENT = 'brief'
 TZ = ZoneInfo('Asia/Shanghai')
+# 生成专用干净工作目录（仓库外）：避免仓库 AGENTS.md 的研究流程指令注入，
+# 污染"只按资料输出 JSON"的生成任务。brief agent 同步一份到此目录供发现。
+WORKDIR = Path.home() / '.local' / 'share' / 'research-llm'
+
+
+def _workdir():
+    agent_dir = WORKDIR / '.opencode' / 'agents'
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    src = ROOT / '.opencode' / 'agents' / 'brief.md'
+    dst = agent_dir / 'brief.md'
+    if src.exists() and (not dst.exists() or src.read_bytes() != dst.read_bytes()):
+        dst.write_bytes(src.read_bytes())
+    return WORKDIR
 
 
 def _config():
@@ -65,7 +78,7 @@ def _invoke(prompt, model, timeout, log, title):
     log.write('prompt 开头: ' + prompt[:200].replace('\n', ' ') + '\n')
     try:
         result = subprocess.run(command, input=prompt, text=True, encoding='utf-8',
-                                capture_output=True, timeout=timeout, cwd=str(ROOT))
+                                capture_output=True, timeout=timeout, cwd=str(_workdir()))
     except subprocess.TimeoutExpired:
         log.write(f'超时（{timeout}s）\n')
         raise RuntimeError(f'opencode run 超时（{timeout}s）')
@@ -198,7 +211,9 @@ def load_json_tolerant(path):
             return parse(block)
         except ValueError:
             continue
-    for start in range(len(text) - 1, -1, -1):
+    # 从前往后找第一个配平的 JSON 对象：模型偶尔在 JSON 前后加说明文字，
+    # 倒序扫描会命中 JSON 内部的最后一个子对象（历史 bug），必须正序。
+    for start in range(len(text)):
         if text[start] != '{':
             continue
         depth, quoted, escaped = 0, False, False

@@ -11,6 +11,7 @@ import re
 import secrets
 import sqlite3
 import subprocess
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -80,7 +81,7 @@ def login():
     # Nothing is sent to other contacts; the owner is fixed by the scanning user.
     result = request('ilink/bot/get_bot_qrcode?bot_type=3', {'local_token_list': []})
     save('qr.json', result)
-    subprocess.run(['/usr/bin/swift', str(ROOT/'scripts/weixin_qr.swift'), str(DATA/'qr.json'), str(DATA/'微信扫码绑定.png')], check=True, timeout=120)
+    subprocess.run([sys.executable, str(ROOT/'scripts/weixin_qr.py'), str(DATA/'qr.json'), str(DATA/'微信扫码绑定.png')], check=True, timeout=120)
     save('status.json', {'state':'waiting_for_scan','qr_path':str(DATA/'微信扫码绑定.png')})
     print('QR ready: '+str(DATA/'微信扫码绑定.png'), flush=True)
     base = BASE
