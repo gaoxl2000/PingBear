@@ -11,6 +11,14 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Windows 控制台默认 GBK：统一把 stdout/stderr 切到 UTF-8，
+# 避免中文/emoji（如博主昵称里的 🗝）打印时 UnicodeEncodeError 中断整个任务。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, 'reconfigure'):
+        try:
+            _stream.reconfigure(encoding='utf-8', errors='replace')
+        except Exception:
+            pass
 STYLE_VERSION = 2
 AFFILIATION_START_DATE = '2026-10-30'
 TOPICS = {
