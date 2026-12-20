@@ -38,26 +38,26 @@ def publish(root=ROOT, cloud=CLOUD):
         module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
         module.refresh(root)
     state_path = root / '.research/rubrics/cloud-sync.json'
-    state = json.loads(state_path.read_text()) if state_path.exists() else {}
+    state = json.loads(state_path.read_text(encoding='utf-8')) if state_path.exists() else {}
     conflicts = []
     for name in ('当前路线.md', '审视记录.md'):
         local, remote = root / '研究路线' / name, cloud / '研究路线' / name
         if not local.exists():
             continue
         remote.parent.mkdir(parents=True, exist_ok=True)
-        a = local.read_text()
+        a = local.read_text(encoding='utf-8')
         try:
-            value = merge_manual(state.get(name), a, remote.read_text()) if remote.exists() else a
+            value = merge_manual(state.get(name), a, remote.read_text(encoding='utf-8')) if remote.exists() else a
         except ValueError:
-            digest = hashlib.sha256((a + remote.read_text()).encode()).hexdigest()[:12]
+            digest = hashlib.sha256((a + remote.read_text(encoding='utf-8')).encode()).hexdigest()[:12]
             directory = root / '.research/rubrics/conflicts' / digest
             directory.mkdir(parents=True, exist_ok=True)
-            (directory / ('local-' + name)).write_text(a)
-            (directory / ('cloud-' + name)).write_text(remote.read_text())
+            (directory / ('local-' + name)).write_text(a, encoding='utf-8')
+            (directory / ('cloud-' + name)).write_text(remote.read_text(encoding='utf-8'))
             conflicts.append(name)
             continue
-        local.write_text(value)
-        remote.write_text(value)
+        local.write_text(value, encoding='utf-8')
+        remote.write_text(value, encoding='utf-8')
         state[name] = value
     # 每个页面用各自的区块标记：近期关注/评价体系 用 attention 标记，飞轮页用自己的。
     blocks = {'近期关注.md': (START, END), '评价体系.md': (START, END),
@@ -66,7 +66,7 @@ def publish(root=ROOT, cloud=CLOUD):
     for name in blocks:
         local, remote = root / '研究路线' / name, cloud / '研究路线' / name
         if local.exists():
-            text = local.read_text()
+            text = local.read_text(encoding='utf-8')
             start, end = blocks[name]
             if start not in text or end not in text:
                 print(f'跳过 {name}：找不到区块标记')
@@ -74,9 +74,9 @@ def publish(root=ROOT, cloud=CLOUD):
             content = text.split(start, 1)[1].split(end, 1)[0].strip()
             # Older versions exported the flywheel block using attention markers.
             if name == '飞轮.md' and remote.exists():
-                old_text = remote.read_text()
+                old_text = remote.read_text(encoding='utf-8')
                 if start not in old_text and old_text.count(START) == old_text.count(END) == 1:
-                    remote.write_text(old_text.replace(START, start).replace(END, end))
+                    remote.write_text(old_text.replace(START, start).replace(END, end), encoding='utf-8')
             replace_block(remote, content, '# ' + name[:-3], start=start, end=end)
     links = ('[[研究路线/运行总览|运行总览]] · [[研究路线/飞轮|科研飞轮]] · [[研究路线/近期关注|近期关注]] · [[研究路线/当前路线|当前路线]] · '
         '[[研究路线/审视记录|路线审视]] · [[研究路线/评价体系|评价体系]] · [[索引/调研|调研]] · [[索引/业界洞察|业界洞察]]')
@@ -84,7 +84,7 @@ def publish(root=ROOT, cloud=CLOUD):
         if home.exists():
             replace_block(home, links, start='<!-- research:navigation:start -->', end='<!-- research:navigation:end -->', top=True)
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2))
+    state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding='utf-8')
     if conflicts:
         raise ValueError('保留双方版本，未覆盖冲突页面：' + '、'.join(conflicts))
     print('已同步路线页面至 iCloud；个人编辑保留，原始对话未复制。')

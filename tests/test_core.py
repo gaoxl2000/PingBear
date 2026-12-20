@@ -28,13 +28,15 @@ class TestArchivePaths(unittest.TestCase):
     def test_note_path_uses_topic_and_title(self):
         paper = {'id': '2609.12345', 'title': 'A/B Testing: Does It Work?',
                  'tags': ['Harness'], 'topics': []}
-        path = research.note_path(Path('/tmp/root'), paper)
-        self.assertEqual(str(path.relative_to('/tmp/root')), '论文/Harness/A B Testing Does It Work.md')
+        root = Path('/tmp/root')
+        path = research.note_path(root, paper)
+        self.assertEqual(path.relative_to(root).as_posix(), '论文/Harness/A B Testing Does It Work.md')
 
     def test_note_path_falls_back_to_other(self):
         paper = {'id': 'link-abc123', 'title': '', 'tags': []}
-        path = research.note_path(Path('/tmp/root'), paper)
-        self.assertTrue(str(path.relative_to('/tmp/root')).startswith('论文/其他/'))
+        root = Path('/tmp/root')
+        path = research.note_path(root, paper)
+        self.assertTrue(path.relative_to(root).as_posix().startswith('论文/其他/'))
         self.assertIn('link-abc123', path.name)
 
     def test_field_marker_in_archive(self):
@@ -134,6 +136,11 @@ class TestAutomaticResearchFocus(unittest.TestCase):
 
 
 class TestResearchLineage(unittest.TestCase):
+    def setUp(self):
+        # 种子来自 .research/proposals 运行数据（私人数据不进 Git）；新克隆无数据时跳过而不是误报失败。
+        if research_lineage.load_state() is None and not research_lineage.latest_visual_proposals()[1]:
+            self.skipTest('本机无视觉提案运行数据（.research/proposals 不进 Git），跳过种子测试')
+
     def test_seed_has_six_visual_lineages(self):
         state = research_lineage.load_state()
         if state is None:

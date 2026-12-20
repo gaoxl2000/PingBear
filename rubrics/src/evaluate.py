@@ -52,5 +52,5 @@ if __name__ == '__main__':
     parser.add_argument('--cases', required=True)
     parser.add_argument('--episodes', required=True, help='frozen JSON array of episodes')
     args = parser.parse_args()
-    print(json.dumps(evaluate(json.loads(Path(args.memory).read_text()), json.loads(Path(args.cases).read_text()),
-                             {e['id']: e for e in json.loads(Path(args.episodes).read_text())}), ensure_ascii=False, indent=2))
+    print(json.dumps(evaluate(json.loads(Path(args.memory).read_text(encoding='utf-8')), json.loads(Path(args.cases).read_text(encoding='utf-8')),
+                             {e['id']: e for e in json.loads(Path(args.episodes).read_text(encoding='utf-8'))}), ensure_ascii=False, indent=2))

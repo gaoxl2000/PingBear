@@ -110,8 +110,8 @@ def prepare(days=3, label=None):
         raise ValueError('label must be a plain directory name')
     directory = ROOT / 'data' / 'builds' / label
     directory.mkdir(parents=True, exist_ok=False)
-    (directory / 'schema.json').write_text(json.dumps(provider_schema(OUT_SCHEMA), ensure_ascii=False, indent=2))
-    instructions = (ROOT / 'DESIGN.md').read_text()
+    (directory / 'schema.json').write_text(json.dumps(provider_schema(OUT_SCHEMA), ensure_ascii=False, indent=2), encoding='utf-8')
+    instructions = (ROOT / 'DESIGN.md').read_text(encoding='utf-8')
     manifest = []
     for n, batch in enumerate(batches(records)):
         name = f'batch-{n:04d}'
@@ -128,9 +128,9 @@ def prepare(days=3, label=None):
 origin=injected_context 的 AGENTS 指令是自动注入上下文，不是用户新表达，不能拿它们生成或确认个人评价。
 原始 episodes：
 {json.dumps(batch, ensure_ascii=False)}'''
-        (directory / f'{name}.prompt.txt').write_text(prompt)
+        (directory / f'{name}.prompt.txt').write_text(prompt, encoding='utf-8')
         manifest.append({'batch': name, 'episode_ids': [ep['id'] for ep in batch]})
-    (directory / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
+    (directory / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
     print(f'已准备 {len(records)} 条 episode，{len(manifest)} 批；未截断、未调用模型：{directory}')
     return directory
 
@@ -157,7 +157,7 @@ def import_result(path, tolerant=False):
     tolerant=True（夜里无人值守的飞轮用）：逐条校验，形状可归一的先归一，
     仍不合格的跳过并打印原因，好的照常进 draft；否则一次小的形状偏差就白跑一晚。
     """
-    data = json.loads(Path(path).read_text())
+    data = json.loads(Path(path).read_text(encoding='utf-8'))
     episode_map = {ep['id']: ep for ep in episodes.load()}
     if not tolerant:
         genome.check_schema(data, OUT_SCHEMA)
@@ -204,11 +204,11 @@ def fingerprint(item):
 
 def generate(directory):
     directory = Path(directory)
-    manifest = json.loads((directory / 'manifest.json').read_text())
+    manifest = json.loads((directory / 'manifest.json').read_text(encoding='utf-8'))
     # 用当前 OUT_SCHEMA 重新生成给模型看的 schema：早先准备的目录里可能留着
     # 数组式 type，或者被旧版规范化写坏过，直接沿用会把错误带下去。
     schema_path = directory / 'schema.json'
-    schema_path.write_text(json.dumps(provider_schema(OUT_SCHEMA), ensure_ascii=False, indent=2))
+    schema_path.write_text(json.dumps(provider_schema(OUT_SCHEMA), ensure_ascii=False, indent=2), encoding='utf-8')
     for batch in manifest:
         name = batch['batch']
         out = directory / f'{name}.result.json'
@@ -219,12 +219,12 @@ def generate(directory):
                    '--output-schema', str(schema_path), '-o', str(out), '-']
         if out.exists():
             raise ValueError('result already exists; import it explicitly or prepare a new run')
-        prompt = (directory / f'{name}.prompt.txt').read_text()
+        prompt = (directory / f'{name}.prompt.txt').read_text(encoding='utf-8')
         # 夜里这一步常常死在网络流被截断上，一次失败就白跑，所以失败重试一次。
         for attempt in (1, 2):
             with (directory / f'{name}.log').open('a' if attempt > 1 else 'w') as log:
                 log.write(f'===== 第 {attempt}/2 次调用 =====\n')
-                result = subprocess.run(command, input=prompt, text=True, stdout=log, stderr=log, timeout=3600)
+                result = subprocess.run(command, input=prompt, text=True, encoding='utf-8', stdout=log, stderr=log, timeout=3600)
             if result.returncode == 0 and out.exists():
                 break
             print(f'提炼失败（退出码 {result.returncode}），60 秒后重试', flush=True)

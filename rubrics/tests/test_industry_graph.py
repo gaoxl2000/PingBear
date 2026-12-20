@@ -84,7 +84,7 @@ class ArtifactGraphTests(unittest.TestCase):
 
     def test_checksum_detects_modified_artifact(self):
         self.g.put_inputs({'a':1});record=self.g.record(self.g.load(),'a')
-        (self.g.directory/record['path']).write_text('2')
+        (self.g.directory/record['path']).write_text('2', encoding='utf-8')
         with self.assertRaises(ValueError):self.g.read('a')
 
     def test_progress_records_running_failure_and_old_artifact_validity_independently(self):

@@ -289,7 +289,7 @@ def paper_text(note):
 
 def codex_json(prompt, payload, schema_object, out_path, log_path, timeout=1800, attempts=3, rubric_stage=None):
     import rubrics_bridge
-    parts = str(out_path).split('/')
+    parts = out_path.parts
     task = 'industry_insight' if 'industry' in parts else next((name for name in ('deepen', 'topics', 'ask', 'cookbook', 'proposal') if name in parts), 'research_generation')
     personal_context = rubrics_bridge.context(task, stage=rubric_stage) if rubric_stage else rubrics_bridge.context(task)
     if personal_context:
@@ -310,7 +310,7 @@ def codex_json(prompt, payload, schema_object, out_path, log_path, timeout=1800,
             out_path.unlink()
         with log_path.open('a', encoding='utf-8') as handle:
             handle.write(f'\n===== 第 {attempt}/{attempts} 次调用 {dt.datetime.now(TZ):%Y-%m-%d %H:%M:%S} =====\n')
-            result = subprocess.run(command, input=text, text=True, stdout=handle, stderr=handle, timeout=timeout)
+            result = subprocess.run(command, input=text, text=True, encoding='utf-8', stdout=handle, stderr=handle, timeout=timeout)
         if result.returncode or not out_path.exists():
             reason = f'退出码 {result.returncode}'
         else:

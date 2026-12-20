@@ -2,7 +2,7 @@
 """Generate the complete HF morning brief and refresh the Obsidian home note."""
 import argparse
 import datetime as dt
-import fcntl
+import filelock
 import json
 import os
 import subprocess
@@ -53,7 +53,7 @@ summary 只写一句日常、简短、顺口的话，通常 35–75 字，最多
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open('a', encoding='utf-8') as f:
         result = subprocess.run(command, input=prompt+json.dumps(data, ensure_ascii=False),
-            text=True, stdout=f, stderr=f, timeout=1200)
+            text=True, encoding='utf-8', stdout=f, stderr=f, timeout=1200)
     if result.returncode:
         raise RuntimeError('中文生成失败，详见 ' + str(log))
     # Validate coverage before publication; publish performs field validation too.
@@ -159,12 +159,12 @@ def run(args):
         date = now.date().isoformat()
     # Daily local evidence refresh is independent of feed/network success.
     attention_stamp = STATE / 'rubrics/last-morning-attention.txt'
-    if not attention_stamp.exists() or attention_stamp.read_text().strip() != now.date().isoformat():
+    if not attention_stamp.exists() or attention_stamp.read_text(encoding='utf-8').strip() != now.date().isoformat():
         try:
             import rubrics_bridge
             rubrics_bridge.refresh_attention()
             attention_stamp.parent.mkdir(parents=True, exist_ok=True)
-            attention_stamp.write_text(now.date().isoformat())
+            attention_stamp.write_text(now.date().isoformat(), encoding='utf-8')
         except Exception as error:
             print('科研关注刷新失败:', type(error).__name__, error, flush=True)
     status_path = STATE/'morning-status.json'
@@ -324,9 +324,9 @@ def main():
     parser.add_argument('--cached', action='store_true')
     args = parser.parse_args()
     STATE.mkdir(exist_ok=True)
-    with (STATE/'morning.lock').open('w') as lock:
+    with (STATE/'morning.lock').open('w', encoding='utf-8') as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            filelock.lock(lock, blocking=False)
         except BlockingIOError:
             return
         run(args)

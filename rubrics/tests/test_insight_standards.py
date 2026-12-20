@@ -57,7 +57,7 @@ class InsightStandardsTests(unittest.TestCase):
             planned=flow.plan('topic')
             fetch=unittest.mock.Mock(return_value='SELECTED PAGE')
             data=flow.insight('topic',planned,evidence,[],deep_limit=1,fetcher=fetch)
-            pool=json.loads((Path(planned['_run_dir'])/'evidence-pool.json').read_text())
+            pool=json.loads((Path(planned['_run_dir'])/'evidence-pool.json').read_text(encoding='utf-8'))
             self.assertEqual(len(pool),3)
             self.assertEqual(fetch.call_count,1)
             self.assertEqual(calls[3][1]['evidence'][0]['text'],'SELECTED PAGE')
@@ -82,7 +82,7 @@ class InsightStandardsTests(unittest.TestCase):
     def test_explanation_precedes_competitor_table(self):
         with tempfile.TemporaryDirectory() as d,patch.object(industry,'OUT',Path(d)),patch.object(industry,'build_index'):
             p=industry.render('topic',{'web_queries':[]},[],[],report(),'test')
-            s=p.read_text()
+            s=p.read_text(encoding='utf-8')
             self.assertLess(s.index('核心体验变化'),s.index('竞品清单'))
 
     def test_shared_model_entry_receives_explicit_stage(self):
@@ -90,7 +90,7 @@ class InsightStandardsTests(unittest.TestCase):
         seen=[]
         with tempfile.TemporaryDirectory() as d:
             out=Path(d)/'industry/scan.json'
-            def fake(*args,**kwargs):out.write_text('{"ok":true}');return SimpleNamespace(returncode=0)
+            def fake(*args,**kwargs):out.write_text('{"ok":true}', encoding='utf-8');return SimpleNamespace(returncode=0)
             def context(task,stage=None):seen.append((task,stage));return 'ONLY_THIS_STAGE'
             with patch.object(rubrics_bridge,'context',side_effect=context),patch.object(knowledge.subprocess,'run',side_effect=fake):
                 knowledge.codex_json('TASK',{}, {}, out,Path(d)/'test.log',rubric_stage='scan')

@@ -42,7 +42,8 @@ def stage(name, command, timeout=5400, skip=None):
         return {'stage': name, 'ok': True, 'skipped': skip, 'note': skip}
     try:
         result = subprocess.run([str(part) for part in command], cwd=str(ROOT),
-            capture_output=True, text=True, timeout=timeout)
+            capture_output=True, text=True, encoding='utf-8', timeout=timeout,
+            env=dict(os.environ, PYTHONUTF8='1'))
         lines = [line for line in (result.stdout or '').strip().splitlines() if line.strip()]
         note = lines[-1][:200] if lines else ''
         ok = result.returncode == 0

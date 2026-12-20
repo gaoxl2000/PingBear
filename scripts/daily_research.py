@@ -90,7 +90,7 @@ def job_health():
         label = 'local.research.' + name
         try:
             text = subprocess.run(['launchctl', 'print', 'gui/501/' + label],
-                capture_output=True, text=True, timeout=10).stdout
+                capture_output=True, text=True, encoding='utf-8', timeout=10).stdout
         except Exception:
             unknown.append(name)
             continue

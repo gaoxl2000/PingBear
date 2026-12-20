@@ -9,6 +9,7 @@ both：先 pull 再 push
 桌面版 Obsidian 插件调用（Obsidian 有 iCloud 权限），或手动在终端运行。
 """
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -46,7 +47,8 @@ def push():
         if (LOCAL / name).exists():
             rsync(str(LOCAL / name) + '/', str(CLOUD / name) + '/')
     # Route notes use merge bases so phone-written goals and feedback survive.
-    result = subprocess.run([sys.executable, '-B', str(LOCAL / 'rubrics/src/publish_review.py')], check=False)
+    result = subprocess.run([sys.executable, '-B', str(LOCAL / 'rubrics/src/publish_review.py')], check=False,
+                            env=dict(os.environ, PYTHONUTF8='1'))
     if result.returncode:
         print('路线页面保留冲突或未同步；其余资料继续同步，不覆盖路线页面。')
     count = 0
@@ -79,7 +81,8 @@ def pull():
     if not any(local_queue.glob('*.json')):
         print('没有新请求')
         return
-    subprocess.run(['/usr/bin/python3', str(LOCAL / 'scripts/requests.py')], cwd=str(LOCAL), check=False)
+    subprocess.run([sys.executable, str(LOCAL / 'scripts/requests.py')], cwd=str(LOCAL), check=False,
+                   env=dict(os.environ, PYTHONUTF8='1'))
     # 结果与更新过的笔记同步回云盘
     rsync(str(LOCAL / '.research/responses') + '/', str(CLOUD / '.research/responses') + '/')
     push()

@@ -2,7 +2,7 @@
 """Transactional storage, explicit lifecycle, and conservative applicability."""
 import copy
 import hashlib
-import fcntl
+import filelock
 import json
 import os
 from contextlib import contextmanager
@@ -43,8 +43,8 @@ def save(items):
 @contextmanager
 def transaction():
     STORE.parent.mkdir(parents=True, exist_ok=True)
-    with STORE.with_suffix('.lock').open('a') as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+    with STORE.with_suffix('.lock').open('a', encoding='utf-8') as handle:
+        filelock.lock(handle)
         yield
 
 

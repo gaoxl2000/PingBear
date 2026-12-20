@@ -161,7 +161,7 @@ def insight(topic, planned, web, local, deep_limit=6, fetcher=None, force=None):
 def stage(graph, name, deps, instruction, make_payload, schema, validator=None, force=False):
     from industry_status import code_version
     policy_path = POLICY_PATH
-    policy = json.loads(policy_path.read_text())
+    policy = json.loads(policy_path.read_text(encoding='utf-8'))
     standard = [policy['common'], policy['stages'][name]]
     standard_node = 'standard:' + name
     graph.put_inputs({standard_node: standard}, reason='stage standard snapshot')
@@ -176,7 +176,7 @@ def stage(graph, name, deps, instruction, make_payload, schema, validator=None, 
         save(attempt / 'request.json', {'stage': name, 'instruction': instruction, 'payload': payload,
                                        'schema': schema, 'standard': standard, 'code_version': version})
         data = call(name, instruction, payload, schema, attempt)
-        current_policy = json.loads(policy_path.read_text())
+        current_policy = json.loads(policy_path.read_text(encoding='utf-8'))
         if [current_policy['common'], current_policy['stages'][name]] != inputs[standard_node]:
             raise StaleInput('Stage standard changed during generation')
         if validator: validator(data, inputs)

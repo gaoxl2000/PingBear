@@ -41,6 +41,6 @@ if __name__ == '__main__':
             if not args.policy_file:
                 parser.error('--policy-file required')
             from pathlib import Path
-            core.review_policy(args.id, json.loads(Path(args.policy_file).read_text()), args.note)
+            core.review_policy(args.id, json.loads(Path(args.policy_file).read_text(encoding='utf-8')), args.note)
         else:
             (core.confirm if args.action == 'confirm' else core.retire)(args.id, args.note)

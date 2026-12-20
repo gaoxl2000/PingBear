@@ -3,7 +3,7 @@
 import argparse
 import base64
 import datetime as dt
-import fcntl
+import filelock
 import hashlib
 import json
 import os
@@ -89,7 +89,7 @@ def login():
         query = {'qrcode':result['qrcode']}
         verify = DATA/'verify-code.txt'
         if verify.exists():
-            query['verify_code'] = verify.read_text().strip()
+            query['verify_code'] = verify.read_text(encoding='utf-8').strip()
             verify.unlink()
         try:
             state = request('ilink/bot/get_qrcode_status?'+urllib.parse.urlencode(query), base=base)
@@ -302,16 +302,16 @@ def response(text, history):
         return '已连接本地科研助手。可直接问论文问题，或发送：\n今日简报\n展开今天第 2 篇\n归档今天第 2、4 篇\n清空会话\n\n记灵感：以 hhh 开头发一句话（例：hhh 记忆是不是也能只让验证器判），我会记进 灵感/收件箱，早报后按主题归档。\n\n提示：微信通道在你与机器人互动后会失效，早上发一句「早报」即可拿到当天完整日报；错过的话，你下次发消息时会自动补发。\n\n只处理你与此 Bot 的消息，共享本地 Research 资料库。当前支持文字及微信提供的语音转写，图片和文件暂未接入。'
     home = ROOT/'今日简报.md'
     if text.strip() in ['今日简报','今天的简报','看简报']:
-        return home.read_text() if home.exists() else '本地暂时没有简报。'
+        return home.read_text(encoding='utf-8') if home.exists() else '本地暂时没有简报。'
     if text.strip() == '清空会话':
         save('history.json',[])
         return '微信对话上下文已清空，Obsidian 资料和运行记录保留。'
-    context = (ROOT/'配置/研究偏好.md').read_text()
+    context = (ROOT/'配置/研究偏好.md').read_text(encoding='utf-8')
     # Include recent briefs so ordinal references and yesterday's papers resolve.
     for path in sorted((ROOT/'日报').glob('*.md'))[-3:]:
-        context += '\n\n'+path.read_text()
+        context += '\n\n'+path.read_text(encoding='utf-8')
     for path in sorted((ROOT/'论文').glob('*.md'),key=lambda p:p.stat().st_mtime)[-10:]:
-        context += '\n\n'+path.read_text()
+        context += '\n\n'+path.read_text(encoding='utf-8')
     prompt = ('你是用户通过个人微信访问的本地科研助手，底层是 Codex。中文简洁回答，用户是 AI Lab NLP 博士。'
         '按费曼学习法写：外行也能看懂，短句，术语当场用一句白话解释。'
         '这是独立微信会话，共享 Research 资料与偏好，不声称是原始聊天线程。'
@@ -324,13 +324,13 @@ def response(text, history):
         '此前微信会话：\n'+json.dumps(history[-16:],ensure_ascii=False)+'\n用户本次消息：\n'+text)
     out = DATA/'reply.txt'
     if out.exists():out.unlink()
-    with (DATA/'codex.log').open('a') as log:
+    with (DATA/'codex.log').open('a', encoding='utf-8') as log:
         proc = subprocess.run([str(Path.home()/'.local/bin/codex'),'--profile','deepseek','exec','--skip-git-repo-check','--ephemeral',
             '--sandbox','read-only','-C',str(ROOT),'-c','features.shell_tool=false','-c','web_search="disabled"','-o',str(out),'-'],
-            input=prompt,text=True,stdout=log,stderr=log,timeout=900)
+            input=prompt,text=True,encoding='utf-8',stdout=log,stderr=log,timeout=900)
     if proc.returncode or not out.exists():
         raise RuntimeError('Codex response failed')
-    return out.read_text().strip() or '暂未生成回复，请重试。'
+    return out.read_text(encoding='utf-8').strip() or '暂未生成回复，请重试。'
 
 
 def chunks(text, limit=1800):
@@ -550,13 +550,13 @@ def main():
     parser.add_argument('--wait', action='store_true')
     args=parser.parse_args()
     if args.action=='status':
-        print((DATA/'status.json').read_text() if (DATA/'status.json').exists() else 'Not configured')
+        print((DATA/'status.json').read_text(encoding='utf-8') if (DATA/'status.json').exists() else 'Not configured')
         return
     if args.action=='push':
         push(args.date, wait=args.wait)
         return
-    with (DATA/(args.action+'.lock')).open('w') as lock:
-        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    with (DATA/(args.action+'.lock')).open('w', encoding='utf-8') as lock:
+        try:filelock.lock(lock,blocking=False)
         except BlockingIOError:raise SystemExit('Already running')
         globals()[args.action]()
 

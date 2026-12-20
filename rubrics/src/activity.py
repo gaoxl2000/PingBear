@@ -3,7 +3,7 @@
 import argparse
 from collections import Counter
 import datetime as dt
-import fcntl
+import filelock
 import hashlib
 import json
 from pathlib import Path
@@ -31,7 +31,7 @@ def topics(text):
 
 def replace_block(path, generated, title='', start=START, end=END, top=False):
     path.parent.mkdir(parents=True, exist_ok=True)
-    body = path.read_text() if path.exists() else title + '\n\n'
+    body = path.read_text(encoding='utf-8') if path.exists() else title + '\n\n'
     block = start + '\n' + generated.rstrip() + '\n' + end
     if start in body or end in body:
         if body.count(start) != 1 or body.count(end) != 1:
@@ -47,7 +47,7 @@ def replace_block(path, generated, title='', start=START, end=END, top=False):
         body = body[:offset] + '\n' + block + '\n\n' + body[offset:].lstrip('\n')
     else:
         body = body.rstrip() + '\n\n' + block + '\n'
-    path.write_text(body)
+    path.write_text(body, encoding='utf-8')
 
 
 def metadata(text):
@@ -77,12 +77,12 @@ def collect(root=ROOT):
                  'text': text, 'topics': topics(text), 'source': str(path.relative_to(root)), 'line': line}
         events.append(event)
     for path in sorted((root / '灵感').glob('*.md')):
-        for n, line in enumerate(path.read_text().splitlines(), 1):
+        for n, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
             match = re.match(r'^- (\d{4}-\d{2}-\d{2})\s+\d{2}:\d{2}[\s\u3000]+(.+)', line)
             if match:
                 add('idea', match[1], match[2], path, n)
     for path in sorted((root / '问答').glob('*.md')):
-        body = path.read_text()
+        body = path.read_text(encoding='utf-8')
         # Separate question from generated answer; only the question is a personal signal.
         pattern = r'^## (?:Q\d+（)?(\d{4}-\d{2}-\d{2})[^\n]*\n(.*?)(?=^## |\Z)'
         for match in re.finditer(pattern, body, re.M | re.S):
@@ -93,7 +93,7 @@ def collect(root=ROOT):
                 question = block.split('### 答', 1)[0].strip()
             add('question', match[1], question, path, body[:match.start()].count('\n') + 1)
     for path in sorted((root / '论文').rglob('*.md')):
-        body = path.read_text()
+        body = path.read_text(encoding='utf-8')
         meta = metadata(body)
         title = meta.get('title') or path.stem
         identity = meta.get('entry_id') or meta.get('arxiv') or str(path.relative_to(root))
@@ -119,11 +119,11 @@ def run(root=ROOT, day=None):
     day = day or dt.datetime.now(TZ).date()
     state_dir = root / '.research/rubrics'
     state_dir.mkdir(parents=True, exist_ok=True)
-    with (state_dir / 'attention.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with (state_dir / 'attention.lock').open('a', encoding='utf-8') as lock:
+        filelock.lock(lock)
         events = collect(root)
         state_path = state_dir / 'attention.json'
-        prior = json.loads(state_path.read_text()) if state_path.exists() else {'events': []}
+        prior = json.loads(state_path.read_text(encoding='utf-8')) if state_path.exists() else {'events': []}
         old = {e['id']: e for e in prior['events']}
         for event in events:
             event['first_seen_at'] = old.get(event['id'], {}).get('first_seen_at') or dt.datetime.now(TZ).isoformat()
@@ -137,7 +137,7 @@ def run(root=ROOT, day=None):
                  'recent_personal_topics': dict(counts), 'window_days': 14,
                  'limits': ['No feed-to-interest inference', 'selected_from is source date, never action time',
                             'No experiment progress inferred from note modification time']}
-        tmp = state_path.with_suffix('.tmp'); tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2)); tmp.replace(state_path)
+        tmp = state_path.with_suffix('.tmp'); tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding='utf-8'); tmp.replace(state_path)
         lines = [f'更新：{state["updated_at"]}；窗口：最近 14 个自然日。', '',
                  '这里只记录可观察行为，不以采集数量推断兴趣，也不把没有记录等同于没有做。', '',
                  '## 主动表达的关注', '',

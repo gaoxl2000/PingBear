@@ -15,7 +15,7 @@ HF 的「某天的列表」不是一次给全的，它在那一天里陆续发�
 """
 import argparse
 import datetime as dt
-import fcntl
+import filelock
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -108,9 +108,9 @@ def main():
 if __name__ == '__main__':
     STATE.mkdir(exist_ok=True)
     # 和早报任务共用一把锁：早报正在跑（它自己会重抓补齐）时就不重复抓一遍。
-    with (STATE / 'morning.lock').open('w') as lock:
+    with (STATE / 'morning.lock').open('w', encoding='utf-8') as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            filelock.lock(lock, blocking=False)
         except BlockingIOError:
             print('早报任务正在运行，本次补齐跳过', flush=True)
         else:

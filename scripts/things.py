@@ -15,7 +15,7 @@ import sys
 
 
 def run_applescript(script):
-    result = subprocess.run(['osascript', '-e', script], capture_output=True, text=True, timeout=120)
+    result = subprocess.run(['osascript', '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=120)
     if result.returncode:
         raise RuntimeError((result.stderr or result.stdout).strip()[:400])
     return result.stdout.strip()

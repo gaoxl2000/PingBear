@@ -129,6 +129,7 @@ def git(*args: str) -> str:
         ["git", "-c", "core.quotePath=false", *args],
         cwd=ROOT,
         text=True,
+        encoding="utf-8",
         errors="replace",
     )
 

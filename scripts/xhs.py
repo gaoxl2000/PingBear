@@ -138,7 +138,7 @@ def fetch_page(mode, ident, token, base):
     env = dict(os.environ, XHS_BROWSER_BIN=CHROME, TZ='Asia/Shanghai')
     started = time.time()
     process = subprocess.Popen([str(FETCH), mode, ident, token, str(base)], cwd=str(TOOL_HOME),
-        env=env, text=True, errors='replace', stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        env=env, text=True, encoding='utf-8', errors='replace', stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         out, err = process.communicate(timeout=300)
     except subprocess.TimeoutExpired:
@@ -224,7 +224,7 @@ def download(url, path):
 def ocr_image(path, languages='en-US,zh-Hans'):
     command = [str(OCR_BIN), str(path), languages] if OCR_BIN.exists() else \
         ['/usr/bin/swift', str(OCR_SWIFT), str(path), languages]
-    result = subprocess.run(command, text=True, errors='replace', capture_output=True, timeout=600)
+    result = subprocess.run(command, text=True, encoding='utf-8', errors='replace', capture_output=True, timeout=600)
     return result.stdout.strip() if result.returncode == 0 else ''
 
 
@@ -437,7 +437,7 @@ title 用论文原标题（英文原样保留）；如果这张截图不是论�
     payload = [{k: v for k, v in entry.items() if k in ('index', 'resolved_title', 'abstract', 'ocr')} for entry in entries]
     with log.open('a', encoding='utf-8') as handle:
         result = subprocess.run(command, input=prompt + json.dumps(payload, ensure_ascii=False),
-            text=True, stdout=handle, stderr=handle, timeout=1200)
+            text=True, encoding='utf-8', stdout=handle, stderr=handle, timeout=1200)
     if result.returncode or not out.exists():
         raise RuntimeError('中文生成失败，详见 ' + str(log))
     return {int(item['index']): item for item in research.load(out)['papers']}

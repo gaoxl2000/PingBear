@@ -19,7 +19,7 @@ SNAP = {'channel': 'cli', 'complexity': 'complex'}
 
 
 def rule():
-    ident = json.loads(execution_policy.PATH.read_text())['source_rule_ids'][0]
+    ident = json.loads(execution_policy.PATH.read_text(encoding='utf-8'))['source_rule_ids'][0]
     item = genome.draft(ident)
     item['kind'] = 'evaluation_principle'
     item['genome']['judgment']['statement'] = {

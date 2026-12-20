@@ -58,7 +58,7 @@ def render_page(url, base):
     base.parent.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, XHS_BROWSER_BIN=CHROME, TZ='Asia/Shanghai')
     subprocess.run([str(FETCH), 'dom', url, str(base)], cwd=str(TOOL_HOME), env=env,
-        text=True, errors='replace', capture_output=True, timeout=300)
+        text=True, encoding='utf-8', errors='replace', capture_output=True, timeout=300)
     path = Path(str(base) + '.html')
     return path.read_text(encoding='utf-8', errors='replace') if path.exists() else ''
 

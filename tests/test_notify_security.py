@@ -19,8 +19,11 @@ class NotifySecurityTests(unittest.TestCase):
             with patch.object(notify, "CONFIG", config):
                 saved = notify.save_token("not-a-real-token")
             self.assertEqual(saved, config)
-            self.assertEqual(stat.S_IMODE(config.parent.stat().st_mode), 0o700)
-            self.assertEqual(stat.S_IMODE(config.stat().st_mode), 0o600)
+            # Windows 没有 POSIX 权限位（chmod 近似 no-op），私有性由 NTFS ACL 承担；
+            # 权限位断言只在 POSIX 平台生效。
+            if sys.platform != 'win32':
+                self.assertEqual(stat.S_IMODE(config.parent.stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE(config.stat().st_mode), 0o600)
 
     def test_empty_token_is_rejected(self):
         with self.assertRaises(ValueError):

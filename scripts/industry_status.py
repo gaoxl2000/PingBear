@@ -22,7 +22,7 @@ FILES = ['scripts/industry.py', 'scripts/industry_workflow.py', 'scripts/industr
 
 def git(root, *args):
     try:
-        return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.DEVNULL, text=True).strip()
+        return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.DEVNULL, text=True, encoding='utf-8').strip()
     except (OSError, subprocess.CalledProcessError):
         return ''
 
@@ -56,7 +56,7 @@ def render(root=ROOT):
     counts = Counter()
     data = root / 'rubrics/data/criteria.json'
     if data.exists():
-        counts.update((row.get('lifecycle') or {}).get('status', 'unknown') for row in json.loads(data.read_text()))
+        counts.update((row.get('lifecycle') or {}).get('status', 'unknown') for row in json.loads(data.read_text(encoding='utf-8')))
     lines = [f'刷新：{dt.datetime.now(ZoneInfo("Asia/Shanghai")):%Y-%m-%d %H:%M:%S}（北京时间）', '',
         '[[配置/洞察标准|标准导航]] · [[研究路线/当前路线|当前路线]] · [[研究路线/审视记录|路线审视]] · [[研究路线/飞轮|上次夜间运行快照]]', '',
         '## 已接入与实际使用', '',

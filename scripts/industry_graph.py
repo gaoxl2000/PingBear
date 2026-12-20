@@ -2,7 +2,7 @@
 import argparse
 from contextlib import contextmanager
 import datetime as dt
-import fcntl
+import filelock
 import hashlib
 import json
 import os
@@ -43,15 +43,15 @@ class Graph:
     def load(self):
         if not self.path.exists():
             return {'version': '1', 'meta': {}, 'nodes': {}, 'events': []}
-        value = json.loads(self.path.read_text())
+        value = json.loads(self.path.read_text(encoding='utf-8'))
         if value.get('version') != '1': raise ValueError('Unsupported graph version')
         return value
 
     @contextmanager
     def locked(self):
         self.directory.mkdir(parents=True, exist_ok=True)
-        with (self.directory / 'graph.lock').open('a') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        with (self.directory / 'graph.lock').open('a', encoding='utf-8') as lock:
+            filelock.lock(lock)
             state = self.load()
             yield state
 
@@ -90,7 +90,7 @@ class Graph:
         return 'fresh'
 
     def artifact(self, revision):
-        data = json.loads((self.directory / revision['path']).read_text())
+        data = json.loads((self.directory / revision['path']).read_text(encoding='utf-8'))
         if digest(data) != revision['digest']: raise ValueError('Artifact checksum mismatch')
         return data
 
@@ -283,5 +283,5 @@ if __name__ == '__main__':
     else:
         if not args.file: parser.error('--file required')
         import industry_workflow
-        result = industry_workflow.replace_node(graph, args.node, json.loads(args.file.read_text()), args.reason)
+        result = industry_workflow.replace_node(graph, args.node, json.loads(args.file.read_text(encoding='utf-8')), args.reason)
     print(json.dumps(result, ensure_ascii=False, indent=2))

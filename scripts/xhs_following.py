@@ -54,7 +54,7 @@ def fetch_dom(url, out_base, timeout=180):
     env = dict(os.environ, XHS_BROWSER_BIN=xhs.CHROME, TZ='Asia/Shanghai')
     started = time.time()
     process = subprocess.Popen([str(xhs.FETCH), 'dom', url, str(out_base)],
-        cwd=str(xhs.TOOL_HOME), env=env, text=True, errors='replace',
+        cwd=str(xhs.TOOL_HOME), env=env, text=True, encoding='utf-8', errors='replace',
         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         out, err = process.communicate(timeout=timeout)

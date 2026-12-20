@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = json.loads((ROOT / 'schema.json').read_text())
+SCHEMA = json.loads((ROOT / 'schema.json').read_text(encoding='utf-8'))
 
 
 def now():

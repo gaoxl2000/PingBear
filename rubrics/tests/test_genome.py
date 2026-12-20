@@ -133,7 +133,7 @@ class GenomeTests(unittest.TestCase):
     def test_import_is_draft_and_idempotent(self):
         with tempfile.TemporaryDirectory() as d, patch.object(core, 'STORE', Path(d) / 'criteria.json'), patch.object(episodes, 'load', return_value=[EP]):
             path = Path(d) / 'result.json'
-            path.write_text(json.dumps({'criteria': [rule()]}))
+            path.write_text(json.dumps({'criteria': [rule()]}), encoding='utf-8')
             build.import_result(path)
             build.import_result(path)
             self.assertEqual(len(core.load()), 1)
@@ -144,7 +144,7 @@ class GenomeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(core, 'STORE', Path(d) / 'criteria.json'), patch.object(episodes, 'load', return_value=[EP]):
             path = Path(d) / 'result.json'
             invalid = rule(); invalid['evidence'][0]['quote'] = 'invented'
-            path.write_text(json.dumps({'criteria': [rule(), invalid]}))
+            path.write_text(json.dumps({'criteria': [rule(), invalid]}), encoding='utf-8')
             with self.assertRaises(ValueError): build.import_result(path)
             self.assertEqual(core.load(), [])
 
