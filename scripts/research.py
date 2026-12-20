@@ -21,6 +21,11 @@ TOPICS = {
     '多模态交互': ['visual question', 'video question', 'vqa', 'vision-language-action', 'vision language action',
         'vla', 'camera', 'streaming video', 'image question', 'visual grounding', 'video understanding',
         'multimodal interaction'],
+    '信息抽取': ['information extraction', 'structured extraction', 'schema-guided', 'generative ner',
+        'event argument', 'source grounding', 'extractive abstention', 'nuextract', 'gliner',
+        'document information extraction', 'constrained decoding', 'structured output', 'json schema',
+        'prompt optimization', 'gepa', 'dspy', 'taxonomy-guided', 'rationale distillation',
+        'extraction evaluation', 'claim decomposition', 'measurement protocol'],
 }
 ORGS = ['google', 'deepmind', 'openai', 'anthropic', 'meta', 'microsoft', 'nvidia', 'amazon', 'apple', 'salesforce', 'alibaba', 'qwen', 'bytedance', 'tencent', 'huawei', 'baidu', 'deepseek', 'stanford', 'massachusetts institute', 'berkeley', 'carnegie', 'princeton', 'oxford', 'cambridge', 'tsinghua', 'peking', 'jiao tong', 'zhejiang', 'science and technology of china', 'hong kong']
 # Fixed tag vocabulary: one canonical set so 论文/ stays searchable by tag.

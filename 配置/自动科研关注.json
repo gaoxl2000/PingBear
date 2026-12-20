@@ -155,6 +155,48 @@
         "泛化成通用 agent、RSI 或后训练提案，只在末尾补一句“加入视觉输入”",
         "没有 OCR、结构化信息、纯语言、纯音频或简单视觉规则等更便宜替代基线"
       ]
+    },
+    {
+      "id": "structured-ie-specialist-small-models",
+      "label": "结构化信息抽取与专用小模型",
+      "start_date": "2026-12-21",
+      "summary": "从噪声/非结构化文本（含 OCR）抽取结构化字段与对象，并把小模型（0.5–3B）训成专用抽取器。六环管线：IE 方法（schema 引导、两阶段分解、源锚定、null 弃权）→ 数据合成（taxonomy 驱动、正负成对、质量选样）→ 后训练（SFT→GRPO 可验证奖励、防 hacking）→ 测评计量（语义匹配、claim 分解、judge 校准、测量协议）→ 错误驱动 prompt 优化 → 结构化输出工程（约束解码、覆盖校验、编排）。视觉降为追踪，visual-evidence 脉络作为文档/版面 IE 上游保留。规格与锚点见 配置/方向追踪-IE.md。",
+      "angle_label": "IE 管线",
+      "focus_angle_hint": "它推进了 IE 管线哪一环（方法/数据/训练/测评/迭代/工程），对噪声文本、源锚定或 null 弃权有什么可验证收益",
+      "experiment_hint": "最小实验须含字段级结构化评测（语义匹配+源锚定+格式门），与 NuExtract/Extract-0 类锚点或更简单基线比较，报告准召/弃权质量/成本；纯 benchmark 总分不够。",
+      "keywords": [
+        "information extraction", "structured extraction", "schema-guided extraction", "generative NER",
+        "event argument extraction", "source grounding", "extractive abstention", "NuExtract", "GLiNER",
+        "document information extraction", "synthetic data", "data synthesis", "taxonomy-guided generation",
+        "seedless", "negative sampling", "hard negative", "data selection", "quality filtering",
+        "rationale distillation", "Simula", "DEITA", "GRPO", "RLVR", "verifiable reward", "reward hacking",
+        "LoRA", "QLoRA", "DPO", "post-training", "information extraction reinforcement", "small model distillation",
+        "extraction evaluation", "semantic matching", "soft precision recall", "faithfulness",
+        "hallucination detection", "NLI entailment", "claim decomposition", "LLM-as-judge calibration",
+        "Cohen kappa", "generative NER evaluation", "measurement protocol", "prompt optimization",
+        "automatic prompt engineering", "GEPA", "DSPy", "reflective prompt evolution", "failure taxonomy",
+        "in-context example selection", "text gradient", "held-out validation", "constrained decoding",
+        "guided decoding", "structured output", "JSON schema", "grammar constrained", "XGrammar", "Outlines",
+        "schema validity correctness"
+      ],
+      "tags": ["信息抽取", "结构化输出", "数据合成", "后训练", "评测"],
+      "subdirections": [
+        "A 方法：schema/code-style 引导、两阶段分解、小模型 IE、源锚定确定性校验、弃权与噪声鲁棒、文档/版面 IE（接 visual-evidence 脉络）",
+        "B 数据：taxonomy 驱动合成、负例/难例、质量过滤选样、覆盖/多样性、rationale 数据采集、agentic 合成（原 G 并入）",
+        "C 训练：SFT/PEFT 冷启动、RLVR/GRPO 可验证奖励、防 reward hacking、DPO、蒸馏训练目标与学生拟合、prompt-权重协同、跨尺寸迁移",
+        "D 测评：IE 语义匹配、分解准召、忠实/幻觉校验、多参考、judge 校准（κ）、测量协议、约束遵循基准",
+        "E 迭代：错误驱动 APO（GEPA 主干）、失败聚类、反膨胀、held-out 纪律、示例选择/排序（以 IE 为实验场）",
+        "F 工程：约束解码吞吐-质量权衡（Constraint Tax）、schema 设计、覆盖校验与容错解析、重试 fallback、DAG 编排缓存"
+      ],
+      "avoid": [
+        "无结构化对象输出的纯 span/NER 刷榜、开放域问答",
+        "无结构化标签的通用闲聊合成、与抽取无关的多模态生成",
+        "通用 RLHF 对齐、无 IE 结构的数学/代码推理 RL",
+        "开放生成主观偏好评测、纯 BLEU/ROUGE",
+        "一次性 prompt 技巧、与错误驱动迭代无关的通用提示工程",
+        "与结构化输出无关的通用推理加速、纯 KV-cache 优化",
+        "与数据合成/抽取无关的通用 agent 框架"
+      ]
     }
   ]
 }
