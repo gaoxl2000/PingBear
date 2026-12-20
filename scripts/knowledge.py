@@ -294,86 +294,13 @@ def codex_json(prompt, payload, schema_object, out_path, log_path, timeout=1800,
     personal_context = rubrics_bridge.context(task, stage=rubric_stage) if rubric_stage else rubrics_bridge.context(task)
     if personal_context:
         prompt = personal_context + '\n\n' + prompt
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    schema_path = out_path.with_suffix('.schema.json')
-    research.replace(schema_path, schema_object)
-    command = [str(Path.home()/'.local/bin/codex'), '--profile', 'deepseek', 'exec', '--skip-git-repo-check', '--ephemeral',
-        '--sandbox', 'read-only', '-C', str(ROOT), '-c', 'features.shell_tool=false',
-        '-c', 'web_search="disabled"', '--output-schema', str(schema_path), '-o', str(out_path), '-']
-    text = prompt + json.dumps(payload, ensure_ascii=False)
-    # 夜里这一步经常死在「流被截断」这类网络抖动上，而一次失败就等于当天任务白跑，
-    # 所以失败重试两次、每次都记进日志。
-    reason = ''
-    for attempt in range(1, attempts + 1):
-        if out_path.exists():
-            out_path.unlink()
-        with log_path.open('a', encoding='utf-8') as handle:
-            handle.write(f'\n===== 第 {attempt}/{attempts} 次调用 {dt.datetime.now(TZ):%Y-%m-%d %H:%M:%S} =====\n')
-            result = subprocess.run(command, input=text, text=True, encoding='utf-8', stdout=handle, stderr=handle, timeout=timeout)
-        if result.returncode or not out_path.exists():
-            reason = f'退出码 {result.returncode}'
-        else:
-            try:
-                return load_json_tolerant(out_path)
-            except Exception as error:
-                reason = f'输出无法解析（{type(error).__name__}: {error}）'
-        if attempt < attempts:
-            wait = 60 * attempt
-            print(f'模型生成失败（{reason}），{wait} 秒后重试（第 {attempt + 1}/{attempts} 次）', flush=True)
-            time.sleep(wait)
-    raise RuntimeError(f'模型生成失败（{reason}，已重试 {attempts} 次），详见 ' + str(log_path))
+    import llm
+    return llm.run_json(prompt, payload, schema_object, out_path, log_path,
+                        timeout=timeout, attempts=attempts, task=task)
 
 
-def load_json_tolerant(path):
-    """模型偶尔会在 JSON 前后加解释或代码块，这里做一次容错提取。"""
-    text = path.read_text(encoding='utf-8')
-
-    def parse(value):
-        try:
-            return json.loads(value)
-        except ValueError:
-            # 偶发结构错误：在 risks 字符串结束后多写一个 ]，随后直接接 tags。
-            repaired = value.replace('"],"tags"', '","tags"').replace('"], "tags"', '", "tags"')
-            if repaired != value:
-                return json.loads(repaired)
-            raise
-
-    try:
-        return parse(text)
-    except ValueError:
-        pass
-    for block in reversed(re.findall(r'```(?:json)?\s*(.*?)```', text, re.S)):
-        try:
-            return parse(block)
-        except ValueError:
-            continue
-    for start in range(len(text) - 1, -1, -1):
-        if text[start] != '{':
-            continue
-        depth, quoted, escaped = 0, False, False
-        for index in range(start, len(text)):
-            char = text[index]
-            if quoted:
-                if escaped:
-                    escaped = False
-                elif char == '\\':
-                    escaped = True
-                elif char == '"':
-                    quoted = False
-                continue
-            if char == '"':
-                quoted = True
-            elif char == '{':
-                depth += 1
-            elif char == '}':
-                depth -= 1
-                if depth == 0:
-                    try:
-                        return parse(text[start:index + 1])
-                    except ValueError:
-                        break
-    raise RuntimeError('模型输出不是 JSON: ' + str(path))
+# 容错解析已移入 llm.py（模型适配层）；保留旧名，现有调用与测试不受影响。
+from llm import load_json_tolerant
 
 
 # ---------- 深读 ----------

@@ -107,19 +107,18 @@ class IntegrationTests(unittest.TestCase):
         with self.assertRaises(ValueError): genome.validate(rule(), {EP['id']: injected})
 
     def test_research_model_prompt_receives_bridge_context(self):
-        from types import SimpleNamespace
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
         import knowledge
+        import llm
         import rubrics_bridge
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / 'deepen' / 'test.json'
             log = Path(d) / 'test.log'
             captured = []
-            def fake_run(command, **kwargs):
-                captured.append(kwargs['input'])
-                out.write_text('{"ok":true}', encoding='utf-8')
-                return SimpleNamespace(returncode=0)
-            with patch.object(rubrics_bridge, 'context', return_value='CONFIRMED_RUBRIC'), patch.object(knowledge.subprocess, 'run', side_effect=fake_run):
+            def fake_invoke(prompt, model, timeout, log_handle, title):
+                captured.append(prompt)
+                return '{"ok":true}'
+            with patch.object(rubrics_bridge, 'context', return_value='CONFIRMED_RUBRIC'), patch.object(llm, '_invoke', side_effect=fake_invoke):
                 result = knowledge.codex_json('TASK:', {'source':'data'}, {}, out, log)
             self.assertTrue(result['ok'])
             self.assertTrue(captured[0].startswith('CONFIRMED_RUBRIC'))

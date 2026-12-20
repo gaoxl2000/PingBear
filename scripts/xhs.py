@@ -412,14 +412,15 @@ def fallback_title(text, note_title, index):
 def summarize(note, entries, note_ref):
     """一次调用覆盖整条笔记的所有截图，保持与 HF 简报同一口吻。"""
     schema = STATE / 'review.schema.json'
-    research.replace(schema, {'type': 'object', 'properties': {'papers': {'type': 'array', 'items': {
+    schema_obj = {'type': 'object', 'properties': {'papers': {'type': 'array', 'items': {
         'type': 'object', 'properties': {
             'index': {'type': 'integer'},
             'title': {'type': 'string'},
             'summary': {'type': 'string'},
             'tags': {'type': 'array', 'items': {'type': 'string', 'enum': list(research.TAGS)}, 'minItems': 2, 'maxItems': 5}},
         'required': ['index', 'title', 'summary', 'tags'], 'additionalProperties': False}}},
-        'required': ['papers'], 'additionalProperties': False})
+        'required': ['papers'], 'additionalProperties': False}
+    research.replace(schema, schema_obj)
     out = STATE / 'reviews' / (note['id'] + '.json')
     out.parent.mkdir(parents=True, exist_ok=True)
     prompt = '''你是科研中文简报生成器。下面是一条小红书笔记里每张英文截图的 OCR 文本，以及（能查到时）它对应的 arXiv 论文标题和摘要。
@@ -431,16 +432,10 @@ title 用论文原标题（英文原样保留）；如果这张截图不是论�
 小红书笔记标题（仅供参考）：''' + (note.get('title') or '') + '\n笔记正文（仅供参考）：' + (note.get('desc') or '')[:1500] + '\n'
     log = STATE / 'logs' / (note['id'] + '-summary.log')
     log.parent.mkdir(parents=True, exist_ok=True)
-    command = [str(Path.home()/'.local/bin/codex'), '--profile', 'deepseek', 'exec', '--skip-git-repo-check', '--ephemeral',
-        '--sandbox', 'read-only', '-C', str(ROOT), '-c', 'features.shell_tool=false',
-        '-c', 'web_search="disabled"', '--output-schema', str(schema), '-o', str(out), '-']
     payload = [{k: v for k, v in entry.items() if k in ('index', 'resolved_title', 'abstract', 'ocr')} for entry in entries]
-    with log.open('a', encoding='utf-8') as handle:
-        result = subprocess.run(command, input=prompt + json.dumps(payload, ensure_ascii=False),
-            text=True, encoding='utf-8', stdout=handle, stderr=handle, timeout=1200)
-    if result.returncode or not out.exists():
-        raise RuntimeError('中文生成失败，详见 ' + str(log))
-    return {int(item['index']): item for item in research.load(out)['papers']}
+    import llm
+    data = llm.run_json(prompt, payload, schema_obj, out, log, timeout=1200, task='xhs_brief')
+    return {int(item['index']): item for item in data['papers']}
 
 
 def collect(date, limit=8, force=False):

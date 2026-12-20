@@ -86,13 +86,13 @@ class InsightStandardsTests(unittest.TestCase):
             self.assertLess(s.index('核心体验变化'),s.index('竞品清单'))
 
     def test_shared_model_entry_receives_explicit_stage(self):
-        from types import SimpleNamespace
+        import llm
         seen=[]
         with tempfile.TemporaryDirectory() as d:
             out=Path(d)/'industry/scan.json'
-            def fake(*args,**kwargs):out.write_text('{"ok":true}', encoding='utf-8');return SimpleNamespace(returncode=0)
+            def fake(prompt, model, timeout, log_handle, title):return '{"ok":true}'
             def context(task,stage=None):seen.append((task,stage));return 'ONLY_THIS_STAGE'
-            with patch.object(rubrics_bridge,'context',side_effect=context),patch.object(knowledge.subprocess,'run',side_effect=fake):
+            with patch.object(rubrics_bridge,'context',side_effect=context),patch.object(llm,'_invoke',side_effect=fake):
                 knowledge.codex_json('TASK',{}, {}, out,Path(d)/'test.log',rubric_stage='scan')
         self.assertEqual(seen,[('industry_insight','scan')])
 

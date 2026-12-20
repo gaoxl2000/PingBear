@@ -7,8 +7,7 @@ import copy
 import datetime as dt
 import json
 from pathlib import Path
-import subprocess
-import time
+import sys
 import core
 import episodes
 import genome
@@ -209,30 +208,19 @@ def generate(directory):
     # 数组式 type，或者被旧版规范化写坏过，直接沿用会把错误带下去。
     schema_path = directory / 'schema.json'
     schema_path.write_text(json.dumps(provider_schema(OUT_SCHEMA), ensure_ascii=False, indent=2), encoding='utf-8')
+    # 模型调用走统一适配层 scripts/llm.py（OpenCode）。llm 只依赖标准库，
+    # 经 sys.path 引入，不牵连 scripts 的其他模块，rubrics 保持可独立挂载。
+    sys.path.insert(0, str(ROOT.parent / 'scripts'))
+    import llm
     for batch in manifest:
         name = batch['batch']
         out = directory / f'{name}.result.json'
-        # Keep the existing explicit DeepSeek profile selection.
-        command = [str(Path.home() / '.local/bin/codex'), '--profile', 'deepseek', 'exec',
-                   '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '-C', str(ROOT.parent),
-                   '-c', 'features.shell_tool=false', '-c', 'web_search="disabled"',
-                   '--output-schema', str(schema_path), '-o', str(out), '-']
         if out.exists():
             raise ValueError('result already exists; import it explicitly or prepare a new run')
         prompt = (directory / f'{name}.prompt.txt').read_text(encoding='utf-8')
         # 夜里这一步常常死在网络流被截断上，一次失败就白跑，所以失败重试一次。
-        for attempt in (1, 2):
-            with (directory / f'{name}.log').open('a' if attempt > 1 else 'w') as log:
-                log.write(f'===== 第 {attempt}/2 次调用 =====\n')
-                result = subprocess.run(command, input=prompt, text=True, encoding='utf-8', stdout=log, stderr=log, timeout=3600)
-            if result.returncode == 0 and out.exists():
-                break
-            print(f'提炼失败（退出码 {result.returncode}），60 秒后重试', flush=True)
-            if out.exists():
-                out.unlink()
-            if attempt == 2:
-                raise subprocess.CalledProcessError(result.returncode, command)
-            time.sleep(60)
+        llm.run_json(prompt, {}, provider_schema(OUT_SCHEMA), out, directory / f'{name}.log',
+                     timeout=3600, attempts=2, task='rubrics_build')
         # 无人值守：坏条目跳过，别让一整晚白跑（命令行导入仍是整批原子）。
         import_result(out, tolerant=True)
 
