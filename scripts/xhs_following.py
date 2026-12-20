@@ -50,11 +50,10 @@ BLOCK = ['抽奖', '招聘', '带货', '优惠券', '内推', 'join us', '面试
 
 
 def fetch_dom(url, out_base, timeout=180):
-    """用已登录的浏览器把页面 DOM 落盘（内嵌数据里带 xsecToken）。"""
-    env = dict(os.environ, XHS_BROWSER_BIN=xhs.CHROME, TZ='Asia/Shanghai')
+    """用本机 Chrome + 小红书登录态（MCP 登录工具的 cookies）把页面 DOM 落盘。"""
     started = time.time()
-    process = subprocess.Popen([str(xhs.FETCH), 'dom', url, str(out_base)],
-        cwd=str(xhs.TOOL_HOME), env=env, text=True, encoding='utf-8', errors='replace',
+    process = subprocess.Popen([sys.executable, str(ROOT / 'scripts/render.py'), url, str(out_base), str(xhs.COOKIES)],
+        text=True, encoding='utf-8', errors='replace',
         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         out, err = process.communicate(timeout=timeout)

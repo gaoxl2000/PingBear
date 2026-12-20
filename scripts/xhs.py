@@ -27,10 +27,8 @@ IMAGES = STATE / 'images'
 ARXIV_CACHE = STATE / 'arxiv-cache.json'
 ARXIV_SEARCH_CACHE = STATE / 'arxiv-search-cache.json'
 TOOL_HOME = Path.home() / '.local/share/research-xhs'
-FETCH = TOOL_HOME / 'xhsfetch'
-CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-OCR_BIN = Path.home() / '.local/bin/ocr'
-OCR_SWIFT = ROOT / 'scripts/ocr.swift'
+COOKIES = TOOL_HOME / 'cookies.json'
+OCR_BIN = Path.home() / '.local/bin/ocr'  # macOS 编译版；Windows 走 scripts/ocr.py
 TZ = ZoneInfo('Asia/Shanghai')
 LOCAL_PROXY = os.environ.get('RESEARCH_PROXY', 'http://127.0.0.1:7890')
 DEFAULT_TARGET = {'nickname': 'tabris 🗝', 'user_id': '60a72ded000000000101de6e',
@@ -133,25 +131,27 @@ def state_from_html(path):
         return None
 
 
-def fetch_page(mode, ident, token, base):
-    base.parent.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, XHS_BROWSER_BIN=CHROME, TZ='Asia/Shanghai')
-    started = time.time()
-    process = subprocess.Popen([str(FETCH), mode, ident, token, str(base)], cwd=str(TOOL_HOME),
-        env=env, text=True, encoding='utf-8', errors='replace', stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    try:
-        out, err = process.communicate(timeout=300)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        out, err = process.communicate()
-        # 浏览器关闭偶尔会挂住，但页面已经写出来了：只要快照是新的就直接用。
-        print('  xhsfetch 关闭超时，检查页面是否已落盘', flush=True)
-    path = Path(str(base) + '.html')
-    if path.exists() and path.stat().st_size > 20000 and path.stat().st_mtime >= started - 5:
-        return path
-    if process.returncode or not path.exists():
-        raise RuntimeError((err or out or 'xhsfetch 失败').strip()[:400])
-    return path
+_MCP = None
+
+
+def mcp_client():
+    global _MCP
+    if _MCP is None:
+        import xhs_mcp
+        _MCP = xhs_mcp.XhsMcp()
+    return _MCP
+
+
+def find_profile_token(client, target):
+    """主页接口必须带 xsec_token：搜博主昵称，从其笔记取 token（PoC 已验证可用）。"""
+    keyword = (target.get('nickname') or target.get('red_id') or 'tabris').split()[0]
+    data = client.call_json('search_feeds', keyword=keyword)
+    feeds = (data.get('feeds') or []) if isinstance(data, dict) else []
+    for item in feeds:
+        card = item.get('noteCard') or {}
+        if (card.get('user') or {}).get('userId') == target['user_id'] and item.get('xsecToken'):
+            return item['xsecToken']
+    raise RuntimeError('搜索不到目标博主的笔记，无法获取 xsec_token')
 
 
 # ---------- 小红书页面 ----------
@@ -165,23 +165,33 @@ def cover_url(card):
 
 
 def profile_page(target):
-    path = fetch_page('profile', target['user_id'], target['xsec_token'], STATE / 'profile')
-    state = state_from_html(path)
-    if not state:
-        raise RuntimeError('主页页面没有内嵌数据（可能触发风控或登录失效）')
-    user = state.get('user') or {}
-    info = unwrap(user.get('userPageData')) or {}
-    pages = unwrap(user.get('notes')) or []
+    client = mcp_client()
+    token = target.get('xsec_token') or ''
+    data = None
+    if token:
+        try:
+            data = client.call_json('user_profile', user_id=target['user_id'], xsec_token=token)
+        except Exception:
+            data = None  # token 可能过期，走搜索重取
+    if not isinstance(data, dict) or not data.get('userBasicInfo'):
+        token = find_profile_token(client, target)
+        data = client.call_json('user_profile', user_id=target['user_id'], xsec_token=token)
+    if not isinstance(data, dict) or not data.get('userBasicInfo'):
+        raise RuntimeError('MCP 主页没有数据（可能登录失效或触发风控）')
+    if token != target.get('xsec_token'):
+        target['xsec_token'] = token
+        research.replace(TARGET, target)
+        TARGET.chmod(0o600)
+    info = data['userBasicInfo']
     notes = []
-    for page in pages if isinstance(pages, list) else []:
-        for item in page or []:
-            card = (item or {}).get('noteCard') or {}
-            if not card:
-                continue
-            notes.append({'id': item.get('id') or card.get('noteId'), 'title': card.get('displayTitle') or '',
-                'type': card.get('type') or '', 'time': card.get('time') or 0,
-                'xsec_token': item.get('xsecToken') or card.get('xsecToken') or '',
-                'liked': ((card.get('interactInfo') or {}).get('likedCount') or ''), 'cover': cover_url(card)})
+    for item in data.get('feeds') or []:
+        card = (item or {}).get('noteCard') or {}
+        if not card:
+            continue
+        notes.append({'id': item.get('id') or card.get('noteId'), 'title': card.get('displayTitle') or '',
+            'type': card.get('type') or '', 'time': card.get('time') or 0,
+            'xsec_token': item.get('xsecToken') or card.get('xsecToken') or '',
+            'liked': ((card.get('interactInfo') or {}).get('likedCount') or ''), 'cover': cover_url(card)})
     return info, notes
 
 
@@ -193,21 +203,16 @@ def image_urls(image):
 
 
 def note_detail(note, target):
-    base = STATE / 'notes' / note['id']
-    path = fetch_page('note', note['id'], note.get('xsec_token') or target['xsec_token'], base)
-    state = state_from_html(path)
-    if not state:
-        raise RuntimeError('笔记页面没有内嵌数据')
-    # 小红书改版后 noteDetailMap 不在固定路径上，递归找一遍再兜底。
-    detail_map = (state.get('note') or {}).get('noteDetailMap') or find_key(state, 'noteDetailMap') or {}
-    for value in detail_map.values():
-        if isinstance(value, dict) and value.get('note'):
-            data = value['note']
-            return {'id': data.get('noteId') or note['id'], 'title': data.get('title') or note.get('title') or '',
-                'desc': data.get('desc') or '', 'type': data.get('type') or note.get('type') or '',
-                'time': data.get('time') or note.get('time') or 0,
-                'images': [u for u in (image_urls(i) for i in data.get('imageList') or []) if u]}
-    raise RuntimeError('笔记详情为空')
+    client = mcp_client()
+    token = note.get('xsec_token') or target.get('xsec_token') or ''
+    data = client.call_json('get_feed_detail', feed_id=note['id'], xsec_token=token)
+    detail = ((data.get('data') or {}).get('note')) if isinstance(data, dict) else None
+    if not detail:
+        raise RuntimeError('MCP 笔记详情没有数据')
+    return {'id': detail.get('noteId') or note['id'], 'title': detail.get('title') or note.get('title') or '',
+        'desc': detail.get('desc') or '', 'type': detail.get('type') or note.get('type') or '',
+        'time': detail.get('time') or note.get('time') or 0,
+        'images': [u for u in (image_urls(i) for i in detail.get('imageList') or []) if u]}
 
 
 def note_url(note_id, token):
@@ -223,7 +228,7 @@ def download(url, path):
 
 def ocr_image(path, languages='en-US,zh-Hans'):
     command = [str(OCR_BIN), str(path), languages] if OCR_BIN.exists() else \
-        ['/usr/bin/swift', str(OCR_SWIFT), str(path), languages]
+        [sys.executable, str(ROOT / 'scripts/ocr.py'), str(path), languages]
     result = subprocess.run(command, text=True, encoding='utf-8', errors='replace', capture_output=True, timeout=600)
     return result.stdout.strip() if result.returncode == 0 else ''
 

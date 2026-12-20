@@ -26,9 +26,6 @@ ROOT = research.ROOT
 STATE = ROOT / '.research/blogs'
 DIGESTS = STATE / 'digests'
 SEEN = STATE / 'seen.json'
-TOOL_HOME = Path.home() / '.local/share/research-xhs'
-FETCH = TOOL_HOME / 'xhsfetch'
-CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 TZ = ZoneInfo('Asia/Shanghai')
 LOCAL_PROXY = os.environ.get('RESEARCH_PROXY', 'http://127.0.0.1:7890')
 ARXIV_LINK = re.compile(r'(?:arxiv\.org/(?:abs|pdf)/|huggingface\.co/papers/)(\d{4}\.\d{4,5})', re.I)
@@ -56,8 +53,7 @@ def http_get(url, timeout=45):
 
 def render_page(url, base):
     base.parent.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, XHS_BROWSER_BIN=CHROME, TZ='Asia/Shanghai')
-    subprocess.run([str(FETCH), 'dom', url, str(base)], cwd=str(TOOL_HOME), env=env,
+    subprocess.run([sys.executable, str(ROOT / 'scripts/render.py'), url, str(base)],
         text=True, encoding='utf-8', errors='replace', capture_output=True, timeout=300)
     path = Path(str(base) + '.html')
     return path.read_text(encoding='utf-8', errors='replace') if path.exists() else ''
